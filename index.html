@@ -1,0 +1,785 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HKDSE Chemistry: Virtual Titration Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Liquid Animation */
+        .liquid-drop {
+            width: 8px;
+            height: 12px;
+            background-color: #e2e8f0;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            top: 100%;
+            opacity: 0;
+            animation: dropAnim 0.5s ease-in;
+        }
+
+        @keyframes dropAnim {
+            0% { top: 100%; opacity: 1; }
+            80% { opacity: 1; }
+            100% { top: 300px; opacity: 0; transform: scale(1.5) translateX(-30%); }
+        }
+
+        /* Swirl Animation for Flask */
+        @keyframes swirl {
+            0% { transform: rotate(0deg) translateX(0px); }
+            25% { transform: rotate(2deg) translateX(2px); }
+            50% { transform: rotate(0deg) translateX(0px); }
+            75% { transform: rotate(-2deg) translateX(-2px); }
+            100% { transform: rotate(0deg) translateX(0px); }
+        }
+        .swirling { animation: swirl 0.5s linear infinite; }
+        
+        /* Transition for flask color and liquid level */
+        #flask-liquid { transition: fill 0.8s ease, d 0.5s ease-out; }
+    </style>
+</head>
+<body class="bg-slate-100 h-screen overflow-hidden flex flex-col text-slate-800">
+
+    <!-- Header -->
+    <header class="bg-emerald-600 text-white p-4 shadow-md flex justify-between items-center z-20 relative">
+        <div>
+            <h1 class="text-xl font-bold">🧪 Virtual Titration Lab (HKDSE F.4 Chemistry)</h1>
+            <p class="text-sm text-emerald-100">Practice standard operational procedures and accurate readings.</p>
+        </div>
+        <div class="text-right">
+            <span class="bg-emerald-800 px-3 py-1 rounded-full text-sm font-semibold tracking-wide shadow-inner">
+                Phase: <span id="phase-indicator">1. Setup</span>
+            </span>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex overflow-hidden">
+        
+        <!-- Left Panel: Instructions & Controls -->
+        <aside class="w-1/3 bg-white border-r border-slate-200 shadow-xl z-10 flex flex-col h-full overflow-y-auto">
+            <div class="p-6 flex-1" id="control-panel">
+                <!-- Content injected via JS -->
+            </div>
+        </aside>
+
+        <!-- Right Panel: Virtual Lab Bench -->
+        <section class="w-2/3 bg-slate-50 relative flex justify-center items-end pb-12 overflow-hidden">
+            
+            <!-- Whiteboard / Status Board -->
+            <div class="absolute top-6 right-6 bg-white p-4 rounded-lg shadow-md border border-slate-200 w-64">
+                <h3 class="font-bold text-slate-700 border-b pb-2 mb-2">Notebook 📝</h3>
+                <ul class="text-sm space-y-1 text-slate-600" id="notebook-logs">
+                    <li class="italic text-slate-400">Waiting for experiment to start...</li>
+                </ul>
+                <div class="mt-4 pt-2 border-t text-sm font-mono bg-slate-100 p-2 rounded">
+                    Burette Reading:<br>
+                    <span class="text-xl font-bold text-emerald-600" id="burette-reading-display">0.00 cm³</span>
+                </div>
+            </div>
+
+            <!-- Lab Apparatus -->
+            <div class="relative flex flex-col items-center" style="height: 500px;">
+                
+                <!-- Burette -->
+                <div class="relative w-8 bg-white border-2 border-slate-300 rounded-t-sm z-10" style="height: 350px;">
+                    <!-- Markings -->
+                    <div class="absolute w-full h-full flex flex-col justify-between py-2 z-20 pointer-events-none opacity-50">
+                        <div class="border-b border-black w-1/2"></div>
+                        <div class="border-b border-black w-full text-xs ml-9 -mt-2">0</div>
+                        <div class="border-b border-black w-1/2"></div>
+                        <div class="border-b border-black w-full text-xs ml-9 -mt-2">10</div>
+                        <div class="border-b border-black w-1/2"></div>
+                        <div class="border-b border-black w-full text-xs ml-9 -mt-2">20</div>
+                        <div class="border-b border-black w-1/2"></div>
+                        <div class="border-b border-black w-full text-xs ml-9 -mt-2">30</div>
+                        <div class="border-b border-black w-1/2"></div>
+                        <div class="border-b border-black w-full text-xs ml-9 -mt-2">40</div>
+                        <div class="border-b border-black w-1/2"></div>
+                        <div class="border-b border-black w-full text-xs ml-9 -mt-2">50</div>
+                    </div>
+                    <!-- Liquid in Burette -->
+                    <div id="burette-liquid" class="absolute bottom-0 w-full bg-blue-100/60 transition-all duration-300" style="height: 0%; border-top: 2px solid #93c5fd;"></div>
+                </div>
+
+                <!-- Stopcock -->
+                <div class="w-16 h-6 bg-slate-200 border-2 border-slate-400 rounded-md relative z-20 flex justify-center items-center shadow-sm">
+                    <div id="stopcock-valve" class="w-12 h-3 bg-slate-700 rounded-sm cursor-pointer transition-transform duration-200 transform rotate-0 hover:bg-slate-900"></div>
+                </div>
+                <div class="w-2 h-6 bg-slate-300 border-x-2 border-slate-400 z-10"></div>
+
+                <!-- Drop Animation Container -->
+                <div id="drop-container" class="relative w-full h-0 z-30"></div>
+
+                <!-- Conical Flask -->
+                <div id="flask-container" class="relative mt-8 z-10 transition-transform">
+                    <svg width="140" height="160" viewBox="0 0 140 160">
+                        <!-- Liquid Inside Flask -->
+                        <path id="flask-liquid" d="M 50 100 L 90 100 L 125 150 L 15 150 Z" fill="transparent" opacity="0.9" />
+                        <!-- Flask Outline -->
+                        <path d="M 55 10 L 55 70 L 10 150 C 5 158 135 158 130 150 L 85 70 L 85 10 Z" fill="none" stroke="#64748b" stroke-width="4" stroke-linejoin="round"/>
+                        <line x1="45" y1="10" x2="95" y2="10" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+                        <!-- 25cm3 Mark -->
+                        <line x1="55" y1="90" x2="85" y2="90" stroke="#94a3b8" stroke-width="2" />
+                        <text x="90" y="94" font-size="10" fill="#64748b">25 cm³</text>
+                    </svg>
+                    <!-- Visual highlight for solution info -->
+                    <div id="flask-label" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 mt-6 text-xs font-bold text-slate-800 opacity-0 bg-white/50 px-1 rounded backdrop-blur-sm"></div>
+                </div>
+
+                <!-- Stirrer/Bench -->
+                <div class="w-64 h-4 bg-slate-300 rounded-full mt-2 shadow-md"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal for Messages -->
+    <div id="modal" class="fixed inset-0 bg-black/50 hidden flex justify-center items-center z-50 backdrop-blur-sm">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-md w-full">
+            <h2 id="modal-title" class="text-xl font-bold mb-2 text-slate-800">Alert</h2>
+            <p id="modal-desc" class="text-slate-600 mb-6">Message goes here.</p>
+            <button onclick="closeModal()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded transition-colors">Understood</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State ---
+        const state = {
+            phase: 1, // 1: Select Exp, 2: Setup, 3: Titration, 4: Result
+            experiment: null, // 'strong' or 'weak'
+            titrant: { name: '0.10 M NaOH', volume: 0, isFilled: false },
+            analyte: { name: 'Unknown Acid', volume: 0, pipetted: false },
+            indicator: null,
+            
+            // Titration details
+            initialReading: 0.00,
+            volumeAdded: 0.00, // This now represents the CURRENT READING on the burette
+            targetVolume: 0, // The exact volume REQUIRED to reach equivalence point
+            
+            // Colors
+            currentColor: 'transparent'
+        };
+
+        const experiments = {
+            strong: {
+                name: "Standardize Unknown HCl",
+                acid: "Unknown conc. HCl(aq)",
+                base: "0.10 M NaOH(aq)",
+                targetVol: 22.40, // Required volume to add
+                bestIndicator: "methyl_orange", 
+                altIndicator: "phenolphthalein"
+            }
+        };
+
+        const indicators = {
+            phenolphthalein: {
+                name: "Unknown Indicator",
+                acidColor: "transparent",
+                endColor: "#fbcfe8", // Pale pink
+                baseColor: "#d946ef" // Magenta/Dark pink
+            },
+            methyl_orange: {
+                name: "Methyl Orange",
+                acidColor: "#fca5a5", // Reddish
+                endColor: "#fb923c", // Orange
+                baseColor: "#fde047" // Yellow
+            }
+        };
+
+        // --- DOM Elements ---
+        const panel = document.getElementById('control-panel');
+        const phaseIndicator = document.getElementById('phase-indicator');
+        const notebookLogs = document.getElementById('notebook-logs');
+        const buretteLiquid = document.getElementById('burette-liquid');
+        const flaskLiquid = document.getElementById('flask-liquid');
+        const readingDisplay = document.getElementById('burette-reading-display');
+        const flaskContainer = document.getElementById('flask-container');
+        const flaskLabel = document.getElementById('flask-label');
+
+        // --- Core Logic ---
+
+        function init() {
+            renderPhase();
+        }
+
+        function logToNotebook(message, isWarning = false) {
+            if(notebookLogs.innerHTML.includes("Waiting for experiment")) notebookLogs.innerHTML = "";
+            const li = document.createElement('li');
+            li.className = isWarning ? "text-red-600 font-semibold" : "text-slate-700";
+            li.innerHTML = `• ${message}`;
+            notebookLogs.prepend(li);
+        }
+
+        function showModal(title, desc) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-desc').innerHTML = desc;
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+        }
+
+        function updateGraphics() {
+            // Update Burette Liquid (50cm3 max)
+            const remaining = 50 - state.volumeAdded;
+            const percentage = (remaining / 50) * 100;
+            if(state.titrant.isFilled) {
+                buretteLiquid.style.height = `${percentage}%`;
+                readingDisplay.innerText = state.volumeAdded.toFixed(2) + " cm³";
+            } else {
+                buretteLiquid.style.height = "0%";
+                readingDisplay.innerText = "-- cm³";
+            }
+
+            // Update Flask Liquid
+            if(state.analyte.pipetted) {
+                flaskLiquid.setAttribute('d', 'M 50 100 L 90 100 L 125 150 L 15 150 Z'); // 25cm3 mark
+                flaskLabel.innerText = "25.0 cm³ Acid";
+                flaskLabel.style.opacity = 1;
+            } else {
+                flaskLiquid.setAttribute('d', 'M 65 145 L 75 145 L 80 150 L 60 150 Z'); // Empty/traces
+                flaskLabel.style.opacity = 0;
+            }
+
+            // Apply Color
+            flaskLiquid.setAttribute('fill', state.currentColor);
+        }
+
+        function animateDrop() {
+            const container = document.getElementById('drop-container');
+            const drop = document.createElement('div');
+            drop.className = 'liquid-drop';
+            
+            container.appendChild(drop);
+            setTimeout(() => drop.remove(), 500);
+            
+            flaskContainer.classList.add('swirling');
+            setTimeout(() => flaskContainer.classList.remove('swirling'), 500);
+        }
+
+        function checkColorChange() {
+            if(!state.indicator) return;
+            const ind = indicators[state.indicator];
+            
+            // Actual amount of titrant dropped into the flask
+            const amountAdded = state.volumeAdded - state.initialReading;
+            const diff = amountAdded - state.targetVolume;
+
+            if (diff < -0.05) {
+                state.currentColor = ind.acidColor; // Before endpoint
+            } else if (diff >= -0.05 && diff <= 0.05) {
+                state.currentColor = ind.endColor; // EXACT ENDPOINT
+            } else {
+                state.currentColor = ind.baseColor; // Overshot
+            }
+            updateGraphics();
+        }
+
+        function setPhase(p) {
+            state.phase = p;
+            renderPhase();
+        }
+
+        // --- Phase Renderers ---
+
+        function renderPhase() {
+            panel.innerHTML = '';
+            
+            if(state.phase === 1) renderPhase1();
+            if(state.phase === 2) renderPhase2();
+            if(state.phase === 3) renderPhase3();
+            if(state.phase === 4) renderPhase4();
+            
+            updateGraphics();
+        }
+
+        function renderPhase1() {
+            phaseIndicator.innerText = "1. Objective";
+            panel.innerHTML = `
+                <h2 class="text-2xl font-bold mb-4 text-emerald-700">Step 1: Objective</h2>
+                <p class="mb-6 text-slate-600">Welcome to the virtual lab. In this experiment, you will perform a <strong>Strong Acid - Strong Base</strong> titration.</p>
+                
+                <div class="bg-emerald-50 p-4 rounded-lg border border-emerald-200 mb-6">
+                    <h3 class="font-bold text-emerald-800 mb-2">Experiment Details:</h3>
+                    <ul class="list-disc ml-5 text-sm text-emerald-700 space-y-1">
+                        <li><strong>Analyte:</strong> Unknown conc. HCl(aq)</li>
+                        <li><strong>Titrant:</strong> 0.10 M NaOH(aq)</li>
+                        <li><strong>Goal:</strong> Exactly complete the neutralization to reach the end-point.</li>
+                    </ul>
+                </div>
+                
+                <button onclick="selectExperiment()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded shadow-md transition-all active:bg-emerald-800">
+                    Start Experiment
+                </button>
+            `;
+        }
+
+        function selectExperiment() {
+            state.experiment = 'strong';
+            state.targetVolume = experiments['strong'].targetVol;
+            logToNotebook(`Started: ${experiments['strong'].name}`);
+            setPhase(2);
+        }
+
+        function renderPhase2(isAnimating = false) {
+            phaseIndicator.innerText = "2. Bench Setup";
+            const exp = experiments[state.experiment];
+
+            panel.innerHTML = `
+                <h2 class="text-2xl font-bold mb-2 text-emerald-700">Step 2: Assembly</h2>
+                <p class="mb-4 text-sm text-slate-600">Set up the apparatus. Choosing the correct indicator is crucial to visibly identify the endpoint of the titration.</p>
+                
+                <div class="space-y-4 mt-6">
+                    <div class="p-4 border border-slate-200 rounded-lg ${state.titrant.isFilled ? 'bg-emerald-50 opacity-70' : 'bg-white'}">
+                        <h4 class="font-bold mb-2 text-slate-800">A. Fill Burette</h4>
+                        <button onclick="fillBurette()" class="w-full bg-slate-800 text-white text-sm py-2 rounded ${state.titrant.isFilled || isAnimating ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-700'}" ${state.titrant.isFilled || isAnimating ? 'disabled' : ''}>
+                            Fill Burette with ${exp.base}
+                        </button>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-lg ${state.analyte.pipetted ? 'bg-emerald-50 opacity-70' : 'bg-white'}">
+                        <h4 class="font-bold mb-2 text-slate-800">B. Transfer Analyte</h4>
+                        <button onclick="pipetteAnalyte()" class="w-full bg-slate-800 text-white text-sm py-2 rounded ${state.analyte.pipetted || isAnimating ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-700'}" ${state.analyte.pipetted || isAnimating ? 'disabled' : ''}>
+                            Pipette 25.0 cm³ ${exp.acid} into Flask
+                        </button>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-lg ${state.indicator ? 'bg-emerald-50 opacity-70' : 'bg-white'}">
+                        <h4 class="font-bold mb-2 text-slate-800">C. Add Indicator (2-3 drops)</h4>
+                        <select id="indicator-select" class="w-full p-2 border border-slate-300 rounded mb-2 text-sm" ${state.indicator || isAnimating ? 'disabled' : ''}>
+                            <option value="">-- Choose Indicator --</option>
+                            <option value="phenolphthalein">Unknown Indicator</option>
+                            <option value="methyl_orange">Methyl Orange</option>
+                        </select>
+                        <button onclick="addIndicator()" class="w-full bg-slate-800 text-white text-sm py-2 rounded ${state.indicator || isAnimating ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-700'}" ${state.indicator || isAnimating ? 'disabled' : ''}>
+                            Add Indicator to Flask
+                        </button>
+                    </div>
+                </div>
+
+                <button id="btn-start-titration" onclick="startTitration()" class="mt-8 w-full bg-emerald-600 text-white font-bold py-3 rounded shadow-md hidden hover:bg-emerald-700 transition-all">
+                    Start Titration
+                </button>
+            `;
+            if (!isAnimating) checkSetupProgress();
+        }
+
+        function checkSetupProgress() {
+            if(state.titrant.isFilled && state.analyte.pipetted && state.indicator) {
+                document.getElementById('btn-start-titration').classList.remove('hidden');
+            }
+        }
+
+        function fillBurette() {
+            if (state.titrant.isFilled) return;
+            renderPhase2(true); // Disable buttons during animation
+
+            const buretteDiv = document.querySelector('.relative.w-8.bg-white');
+            
+            const beaker = document.createElement('div');
+            beaker.className = 'absolute z-30 transition-all duration-700 ease-in-out';
+            beaker.style.top = '-80px';
+            beaker.style.left = '-35px';
+            beaker.style.opacity = '0';
+            beaker.style.transform = 'rotate(0deg)';
+            beaker.innerHTML = `
+                <svg width="60" height="60" viewBox="0 0 60 60" class="drop-shadow-md">
+                    <defs>
+                        <clipPath id="beaker-clip">
+                            <rect id="beaker-liquid-mask" x="0" y="0" width="60" height="60" class="transition-transform duration-1000 ease-in-out"/>
+                        </clipPath>
+                    </defs>
+                    <path d="M 10 20 L 50 20 L 45 55 L 15 55 Z" fill="#bfdbfe" clip-path="url(#beaker-clip)"/>
+                    <path d="M 5 10 L 10 15 L 10 55 C 10 58 13 60 15 60 L 45 60 C 47 60 50 58 50 55 L 50 10 L 55 10" fill="none" stroke="#64748b" stroke-width="2"/>
+                </svg>
+            `;
+            buretteDiv.appendChild(beaker);
+
+            setTimeout(() => {
+                beaker.style.opacity = '1';
+                beaker.style.transform = 'rotate(-35deg) translate(-10px, 10px)';
+            }, 50);
+
+            setTimeout(() => {
+                document.getElementById('beaker-liquid-mask').style.transform = 'translateY(35px)';
+                
+                const stream = document.createElement('div');
+                stream.id = 'burette-stream';
+                stream.className = 'absolute left-1/2 -translate-x-1/2 w-1.5 bg-blue-200 z-20 rounded-b-full pointer-events-none';
+                stream.style.top = '-20px';
+                stream.style.height = '0px';
+                stream.style.transition = 'height 0.3s ease-in, top 0.3s ease-in, opacity 0.3s ease-in';
+                buretteDiv.appendChild(stream);
+
+                setTimeout(() => { stream.style.height = '370px'; }, 50);
+
+                setTimeout(() => {
+                    buretteLiquid.style.transitionDuration = '1.2s';
+                    state.titrant.isFilled = true;
+                    // Fixed initial reading
+                    state.initialReading = 1.64;
+                    state.volumeAdded = state.initialReading; 
+                    updateGraphics();
+                }, 300);
+
+                setTimeout(() => {
+                    stream.style.top = '350px';
+                    stream.style.height = '0px';
+                    stream.style.opacity = '0';
+                }, 1200);
+            }, 800);
+
+            setTimeout(() => {
+                beaker.style.transform = 'rotate(0deg)';
+                beaker.style.opacity = '0';
+            }, 2000);
+
+            setTimeout(() => {
+                beaker.remove();
+                const s = document.getElementById('burette-stream');
+                if(s) s.remove();
+                buretteLiquid.style.transitionDuration = '300ms';
+                logToNotebook(`Burette filled. Initial reading: ${state.initialReading.toFixed(2)} cm³`);
+                renderPhase2(false);
+            }, 2700);
+        }
+
+        function pipetteAnalyte() {
+            if (state.analyte.pipetted) return;
+            renderPhase2(true); 
+
+            const flaskDiv = document.getElementById('flask-container');
+            
+            const pipette = document.createElement('div');
+            pipette.className = 'absolute left-1/2 -translate-x-1/2 z-30 transition-all duration-700 ease-in-out';
+            pipette.style.top = '-250px';
+            pipette.style.opacity = '0';
+            pipette.innerHTML = `
+                <svg width="40" height="200" viewBox="0 0 40 200" class="drop-shadow-md">
+                    <defs>
+                        <clipPath id="pipette-clip">
+                            <rect id="pipette-liquid-mask" x="0" y="0" width="40" height="200" class="transition-transform duration-1000 ease-in-out"/>
+                        </clipPath>
+                    </defs>
+                    <path d="M 17 20 L 23 20 L 23 70 C 35 80 35 120 23 130 L 23 185 L 21 200 L 19 200 L 17 185 L 17 130 C 5 120 5 80 17 70 Z" fill="#cbd5e1" clip-path="url(#pipette-clip)"/>
+                    <path d="M 17 0 L 23 0 L 23 70 C 35 80 35 120 23 130 L 23 185 L 21 200 L 19 200 L 17 185 L 17 130 C 5 120 5 80 17 70 Z" fill="none" stroke="#64748b" stroke-width="2"/>
+                    <line x1="12" y1="40" x2="28" y2="40" stroke="#64748b" stroke-width="1.5"/>
+                    <text x="26" y="43" font-size="8" fill="#64748b" transform="rotate(-90 26 43)">25</text>
+                </svg>
+            `;
+            flaskDiv.appendChild(pipette);
+
+            setTimeout(() => {
+                pipette.style.top = '-180px';
+                pipette.style.opacity = '1';
+            }, 50);
+
+            setTimeout(() => {
+                document.getElementById('pipette-liquid-mask').style.transform = 'translateY(185px)';
+
+                const stream = document.createElement('div');
+                stream.id = 'flask-stream';
+                stream.className = 'absolute left-1/2 -translate-x-1/2 w-1.5 bg-slate-300 z-20 rounded-b-full pointer-events-none';
+                stream.style.top = '15px';
+                stream.style.height = '0px';
+                stream.style.transition = 'height 0.3s ease-in, top 0.3s ease-in, opacity 0.3s ease-in';
+                flaskDiv.appendChild(stream);
+
+                setTimeout(() => { stream.style.height = '85px'; }, 50);
+
+                setTimeout(() => {
+                    state.analyte.pipetted = true;
+                    updateGraphics(); 
+                    flaskDiv.classList.add('swirling');
+                }, 350);
+
+                setTimeout(() => {
+                    stream.style.top = '100px';
+                    stream.style.height = '0px';
+                    stream.style.opacity = '0';
+                }, 1000);
+
+            }, 800);
+
+            setTimeout(() => {
+                pipette.style.top = '-250px';
+                pipette.style.opacity = '0';
+            }, 2000);
+
+            setTimeout(() => {
+                pipette.remove();
+                const s = document.getElementById('flask-stream');
+                if(s) s.remove();
+                flaskDiv.classList.remove('swirling');
+                logToNotebook("25.0 cm³ Acid pipetted to flask");
+                renderPhase2(false);
+            }, 2700);
+        }
+
+        function addIndicator() {
+            const select = document.getElementById('indicator-select');
+            const val = select.value;
+            if(!val) {
+                showModal("Required", "Please select an indicator.");
+                return;
+            }
+            if(!state.analyte.pipetted) {
+                showModal("Sequence Error", "Please transfer the acid to the flask before adding the indicator.");
+                return;
+            }
+
+            // Disable UI during animation
+            renderPhase2(true);
+
+            const flaskDiv = document.getElementById('flask-container');
+
+            // 1. Create Dropper Element
+            const dropper = document.createElement('div');
+            dropper.className = 'absolute left-1/2 -translate-x-1/2 z-30 transition-all duration-500 ease-in-out';
+            dropper.style.top = '-100px';
+            dropper.style.opacity = '0';
+            dropper.style.transform = 'translateX(-50%) rotate(-15deg)'; // Slight tilt
+            dropper.innerHTML = `
+                <svg width="24" height="80" viewBox="0 0 24 80" class="drop-shadow-md">
+                    <!-- Rubber Bulb -->
+                    <path d="M 6 20 C -2 5 26 5 18 20 L 18 30 L 6 30 Z" fill="#ef4444" />
+                    <!-- Glass Tube -->
+                    <path d="M 6 30 L 18 30 L 14 75 C 14 78 10 78 10 75 L 6 30 Z" fill="rgba(255,255,255,0.8)" stroke="#cbd5e1" stroke-width="1.5"/>
+                </svg>
+            `;
+            flaskDiv.appendChild(dropper);
+
+            // 2. Animate Dropper moving down
+            setTimeout(() => {
+                dropper.style.top = '-50px';
+                dropper.style.opacity = '1';
+            }, 50);
+
+            // 3. Drop Animation Function
+            const dropIndicator = (delay) => {
+                setTimeout(() => {
+                    const drop = document.createElement('div');
+                    drop.className = 'absolute z-20';
+                    drop.style.width = '6px';
+                    drop.style.height = '10px';
+                    // Use indicator color, or pale pink if transparent to make it visible falling
+                    drop.style.backgroundColor = indicators[val].acidColor !== 'transparent' ? indicators[val].acidColor : '#fbcfe8';
+                    drop.style.borderRadius = '50% 50% 50% 50% / 60% 60% 40% 40%';
+                    drop.style.left = '45%'; // Adjusted for tilt
+                    drop.style.top = '25px';
+                    drop.style.opacity = '1';
+                    drop.style.transition = 'top 0.4s ease-in, opacity 0.4s ease-in';
+                    
+                    flaskDiv.appendChild(drop);
+
+                    // Force reflow
+                    void drop.offsetWidth;
+
+                    drop.style.top = '120px'; // Fall into the liquid level
+                    drop.style.opacity = '0';
+
+                    setTimeout(() => drop.remove(), 400);
+                }, delay);
+            };
+
+            // Execute 3 drops
+            dropIndicator(700);
+            dropIndicator(1100);
+            dropIndicator(1500);
+
+            // 4. Swirl and fade color
+            setTimeout(() => {
+                flaskDiv.classList.add('swirling');
+                state.indicator = val;
+                state.currentColor = indicators[val].acidColor; 
+                updateGraphics(); // Trigger CSS color transition
+            }, 1800);
+
+            // 5. Remove Dropper
+            setTimeout(() => {
+                dropper.style.top = '-100px';
+                dropper.style.opacity = '0';
+            }, 2600);
+
+            // 6. Cleanup & Re-enable UI
+            setTimeout(() => {
+                flaskDiv.classList.remove('swirling');
+                dropper.remove();
+                logToNotebook(`Added 2-3 drops of ${indicators[val].name}`);
+                renderPhase2(false);
+            }, 3200);
+        }
+
+        function startTitration() {
+            setPhase(3);
+        }
+
+        function renderPhase3() {
+            phaseIndicator.innerText = "3. Titration";
+            
+            panel.innerHTML = `
+                <h2 class="text-2xl font-bold mb-2 text-emerald-700">Step 3: Titration</h2>
+                <p class="text-sm text-slate-600 mb-6">Carefully open the stopcock to add NaOH. Swirl the flask continuously. Watch for the <strong>permanent color change</strong> (endpoint).</p>
+                
+                <div class="bg-yellow-50 border-l-4 border-yellow-400 p-3 mb-6 text-sm text-yellow-800">
+                    <strong>Tip:</strong> Add fast initially, then drop-by-drop as you approach the expected endpoint. If you overshoot, the experiment fails!
+                </div>
+
+                <!-- Controls -->
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <button onmousedown="addTitrant(1.00)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-3 px-4 rounded shadow-sm border border-slate-300 active:bg-slate-400">
+                        Add 1.00 cm³
+                    </button>
+                    <button onmousedown="addTitrant(0.10)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-3 px-4 rounded shadow-sm border border-slate-300 active:bg-slate-400">
+                        Add 0.10 cm³
+                    </button>
+                    <button onmousedown="addTitrant(0.05)" class="col-span-2 bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 px-4 rounded shadow-md active:bg-black flex items-center justify-center gap-2">
+                        <span>💧 Add 1 Drop (0.05 cm³)</span>
+                    </button>
+                </div>
+
+                <div class="flex justify-between items-center border-t border-slate-200 pt-4 mt-4">
+                    <span class="text-sm font-semibold text-slate-500">Target Endpoint color: <br>${state.indicator === 'phenolphthalein' ? 'Pale Pink' : 'Orange'}</span>
+                    <button onclick="finishTitration()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-6 rounded shadow">
+                        Stop & Read
+                    </button>
+                </div>
+            `;
+        }
+
+        function addTitrant(amount) {
+            if(state.volumeAdded >= 50.00) return;
+            
+            state.volumeAdded += amount;
+            if(state.volumeAdded > 50.00) state.volumeAdded = 50.00;
+
+            const stopcock = document.getElementById('stopcock-valve');
+            stopcock.classList.add('rotate-90');
+            setTimeout(() => stopcock.classList.remove('rotate-90'), 150);
+
+            animateDrop();
+            checkColorChange();
+            
+            // Auto-detect overshoot for immediate feedback
+            const amountAdded = state.volumeAdded - state.initialReading;
+            const diff = amountAdded - state.targetVolume;
+            if(diff > 0.10) {
+                 logToNotebook(`Reading: ${state.volumeAdded.toFixed(2)} - Color deepened. Overshot?`, true);
+            }
+        }
+
+        function finishTitration() {
+            const amountAdded = state.volumeAdded - state.initialReading;
+            const diff = Math.abs(amountAdded - state.targetVolume);
+            
+            if(amountAdded === 0) {
+                showModal("Wait", "You haven't added any titrant yet.");
+                return;
+            }
+
+            if(diff > 0.1) {
+                // Failed
+                let failMessage = "";
+                if (amountAdded > state.targetVolume) {
+                    failMessage = `You missed the endpoint (Overshot).<br><br>Notice the color is too dark. Your reading is <b>${state.volumeAdded.toFixed(2)} cm³</b>.<br><br>In a real DSE exam, you would discard this reading and do another trial.`;
+                } else {
+                    failMessage = `You missed the endpoint (Undershot).<br><br>Notice the color hasn't permanently changed. Your reading is <b>${state.volumeAdded.toFixed(2)} cm³</b>.<br><br>In a real DSE exam, you would discard this reading and do another trial.`;
+                }
+                showModal("Titration Failed", failMessage);
+                logToNotebook(`Trial Failed: Final Reading = ${state.volumeAdded.toFixed(2)} cm³`, true);
+                
+                panel.innerHTML += `
+                    <div class="mt-6 p-4 bg-red-50 border border-red-200 rounded text-center">
+                        <p class="text-red-700 font-bold mb-2">You missed the endpoint.</p>
+                        <button onclick="resetTitration()" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded">Try Again</button>
+                    </div>
+                `;
+                return;
+            } else {
+                // Success
+                logToNotebook(`Endpoint reached! Final reading: ${state.volumeAdded.toFixed(2)} cm³`);
+                setPhase(4);
+            }
+        }
+
+        function resetTitration() {
+            // Fixed initial reading on reset
+            state.initialReading = 1.64;
+            state.volumeAdded = state.initialReading;
+            
+            state.titrant.isFilled = true;
+            state.analyte.pipetted = true;
+            state.currentColor = indicators[state.indicator].acidColor;
+            
+            logToNotebook("--- Trial Reset ---");
+            logToNotebook(`Burette refilled. Initial reading: ${state.initialReading.toFixed(2)} cm³`);
+            setPhase(2);
+        }
+
+        function renderPhase4() {
+            phaseIndicator.innerText = "4. Calculation";
+            
+            panel.innerHTML = `
+                <h2 class="text-2xl font-bold mb-6 text-emerald-700">Excellent Work! 🎉</h2>
+
+                <div class="mb-6">
+                    <h3 class="font-bold text-slate-700 mb-2">Titration Results:</h3>
+                    <ul class="text-sm text-slate-800 mb-3 list-disc ml-5 bg-white p-3 rounded border border-slate-200 shadow-sm">
+                        <li>Initial Reading: <b>${state.initialReading.toFixed(2)} cm³</b></li>
+                        <li>Final Reading: <b>${state.volumeAdded.toFixed(2)} cm³</b></li>
+                    </ul>
+                </div>
+
+                <div id="volume-section" class="mb-4">
+                    <h3 class="font-bold text-slate-700 mb-2">HKDSE Question:</h3>
+                    <p class="text-sm text-slate-600 mb-3">Using the readings above, calculate the volume of NaOH used in this titration.</p>
+                    
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="calc-vol-input" step="0.01" placeholder="e.g. 22.40" class="border border-slate-300 rounded p-2 flex-1 focus:ring-emerald-500 focus:border-emerald-500">
+                        <span class="text-slate-500 font-semibold">cm³</span>
+                        <button onclick="checkVolume()" class="bg-slate-800 text-white px-4 py-2 rounded hover:bg-slate-700 shadow-sm">Check</button>
+                    </div>
+                    <p id="calc-vol-feedback" class="text-sm mt-2 font-semibold"></p>
+                </div>
+
+                <button onclick="location.reload()" class="w-full bg-slate-200 text-slate-700 font-bold py-3 rounded hover:bg-slate-300 mt-6 shadow-sm transition-colors">
+                    Restart Entire Simulation
+                </button>
+            `;
+        }
+
+        function checkVolume() {
+            const input = document.getElementById('calc-vol-input').value;
+            const feedback = document.getElementById('calc-vol-feedback');
+            
+            if(!input) return;
+
+            const expectedVol = state.volumeAdded - state.initialReading;
+            const userVol = parseFloat(input);
+
+            if(Math.abs(expectedVol - userVol) < 0.011) {
+                feedback.innerText = "✅ Correct! (Volume used = Final Reading - Initial Reading)";
+                feedback.className = "text-sm mt-2 font-semibold text-emerald-600";
+            } else {
+                feedback.innerText = `❌ Incorrect. \n Volume used = ${state.volumeAdded.toFixed(2)} - ${state.initialReading.toFixed(2)} = ${expectedVol.toFixed(2)} cm³`;
+                feedback.className = "text-sm mt-2 font-semibold text-red-600";
+            }
+        }
+
+        // Initialize App
+        init();
+    </script>
+</body>
+</html>
